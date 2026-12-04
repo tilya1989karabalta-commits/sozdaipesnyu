@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Music Maker</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f1117;
+            color: #e4e6eb;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+        }
+        h1 { font-size: 1.6rem; margin-bottom: 6px; }
+        .subtitle { font-size: 0.85rem; color: #8a8f98; margin-bottom: 20px; }
+        select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border: 1px solid #2a2d35;
+            background: #1a1d24;
+            color: #e4e6eb;
+            font-size: 0.95rem;
+        }
+        textarea { height: 140px; resize: vertical; }
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #2ecc71;
+            color: #0f1117;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: background 0.2s;
+        }
+        button:disabled { background: #3a3f4a; color: #6a6f7a; cursor: not-allowed; }
+        button:active:not(:disabled) { background: #27ae60; }
+        #status {
+            margin-top: 16px;
+            font-size: 0.85rem;
+            color: #8a8f98;
+            line-height: 1.5;
+        }
+        #status.error { color: #e74c3c; }
+        #status.success { color: #2ecc71; }
+        audio {
+            width: 100%;
+            margin-top: 16px;
+            border-radius: 10px;
+            display: none;
+        }
+        .note {
+            font-size: 0.7rem;
+            color: #5a5f6a;
+            margin-top: 20px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 AI Music Maker</h1>
+        <p class="subtitle">Тилди тандап, текстти жазыңыз, AI ыр жасап берет</p>
+
+        <select id="language">
+            <option value="ru">Орусча (эң жакшы натыйжа)</option>
+            <option value="en">Англисче</option>
+            <option value="ky">Кыргызча (акцент болушу мүмкүн)</option>
+        </select>
+
+        <textarea id="lyrics" placeholder="Бул жерге ырдын текстин жазыңыз...&#10;&#10;Мисалы:&#10;[Verse]&#10;Сенин көздөрүң жылдыздай&#10;[Chorus]&#10;Менин жүрөгүм сени менен"></textarea>
+
+        <button id="generateBtn">🎤 Ыр жаратуу</button>
+
+        <div id="status"></div>
+        <audio id="player" controls></audio>
+
+        <p class="note">
+            Эскертүү: Кыргыз тилинде так ырдоо азырынча AI моделдери тарабынан толук колдоого алына элек.
+            Орусча жана англисче үчүн натыйжа жакшыраак болот.
+        </p>
+    </div>
+
+    <script>
+        // ⚠️ БУЛ ЖЕРГЕ ӨЗҮҢҮЗДҮН REPLICATE API ТОКЕНИҢИЗДИ КОЮҢУЗ
+        const API_TOKEN = "YOUR_REPLICATE_API_TOKEN";
+
+        const generateBtn = document.getElementById('generateBtn');
+        const statusDiv = document.getElementById('status');
+        const player = document.getElementById('player');
+
+        // ACE-Step 1.5 XL Turbo модель версиясы (кыргыз/орус/англис тилдерин колдойт)
+        const MODEL_VERSION = "5c1391949ab2d887d01a7514a4f84d3c193b74049120fb5e231f6d8ba686460e";
+
+        generateBtn.addEventListener('click', async () => {
+            const lyrics = document.getElementById('lyrics').value.trim();
+            const lang = document.getElementById('language').value;
+
+            if (!lyrics) {
+                alert('Ырдын текстин жазыңыз!');
+                return;
+            }
+
+            generateBtn.disabled = true;
+            player.style.display = 'none';
+            statusDiv.className = '';
+            statusDiv.innerText = '⏳ AI музыка жаратууда... (2-3 мүнөт күтүңүз)';
+
+            try {
+                // 1. Replicate'ке сурам жөнөтүү
+                const createRes = await fetch('https://api.replicate.com/v1/predictions', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Token ${API_TOKEN}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        version: MODEL_VERSION,
+                        input: {
+                            lyrics: lyrics,
+                            instructions: "pop song, melodic vocals, emotional, high quality",
+                            vocal_language: lang,  // "ky", "ru", "en"
+                            audio_format: "mp3",
+                            duration: 100
+                        }
+                    })
+                });
+
+                if (!createRes.ok) {
+                    const errText = await createRes.text();
+                    throw new Error(`API катасы (${createRes.status}): ${errText.substring(0, 200)}`);
+                }
+
+                const prediction = await createRes.json();
+                const predId = prediction.id;
+
+                if (!predId) {
+                    throw new Error('Prediction ID алынган жок. Жооп: ' + JSON.stringify(prediction).substring(0, 200));
+                }
+
+                statusDiv.innerText = '🎼 Музыка түзүлүүдө... (ар 5 секундда текшеребиз)';
+
+                // 2. Жыйынтык даяр болгонго чейин сурап туруу
+                let audioUrl = null;
+                let attempts = 0;
+                const maxAttempts = 120; // 10 мүнөт максимум
+
+                while (!audioUrl && attempts < maxAttempts) {
+                    await new Promise(r => setTimeout(r, 5000));
+                    attempts++;
+
+                    const checkRes = await fetch(
+                        `https://api.replicate.com/v1/predictions/${predId}`,
+                        { headers: { 'Authorization': `Token ${API_TOKEN}` } }
+                    );
+
+                    if (!checkRes.ok) continue;
+
+                    const data = await checkRes.json();
+
+                    if (data.status === 'succeeded') {
+                        audioUrl = data.output;
+                        if (Array.isArray(audioUrl)) audioUrl = audioUrl[0];
+                        if (audioUrl && typeof audioUrl === 'object' && audioUrl.url) {
+                            audioUrl = audioUrl.url;
+                        }
+                    } else if (data.status === 'failed') {
+                        throw new Error('Музыка жаратуу ишке ашпады: ' + (data.error || 'белгисиз ката'));
+                    } else if (data.status === 'canceled') {
+                        throw new Error('Жаратуу жокко чыгарылды');
+                    }
+
+                    if (attempts % 6 === 0) {
+                        statusDiv.innerText = `🎼 Дагы деле түзүлүүдө... (${attempts * 5} сек өттү)`;
+                    }
+                }
+
+                if (!audioUrl) {
+                    throw new Error('Убакыт бүттү. Кийинчерээк кайталап көрүңүз.');
+                }
+
+                // 3. Аудио ойнотуу
+                statusDiv.className = 'success';
+                statusDiv.innerText = '✅ Ийгиликтүү! Төмөндө ойнотуңуз.';
+                player.src = audioUrl;
+                player.style.display = 'block';
+
+            } catch (error) {
+                statusDiv.className = 'error';
+                statusDiv.innerText = '❌ ' + error.message;
+                console.error(error);
+            } finally {
+                generateBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
