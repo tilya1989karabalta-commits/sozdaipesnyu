@@ -1,0 +1,196 @@
+
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TILATA AI MUSIC STUDIO</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090a12;color:white;
+ font-family:Arial,sans-serif;padding:18px;
+}
+header{text-align:center;padding:25px 5px}
+.logo{font-size:30px;font-weight:900;color:#e9bd75}
+h1{font-size:25px;margin:12px 0}
+p{color:#aaa;font-size:14px}
+.card{
+ background:#151726;padding:20px;
+ border:1px solid #303249;border-radius:17px;
+ margin-bottom:18px;
+}
+h2{font-size:18px;color:#e9bd75}
+label{display:block;margin:15px 0 8px;font-size:13px}
+input,select,textarea{
+ width:100%;padding:13px;border-radius:9px;
+ background:#090d19;border:1px solid #383b51;
+ color:white;font-size:14px;
+}
+textarea{height:150px;resize:vertical}
+button{
+ width:100%;padding:15px;border:0;border-radius:10px;
+ background:linear-gradient(100deg,#e9bd75,#ad83ed);
+ color:#17121f;font-weight:bold;font-size:15px;
+ margin-top:15px;
+}
+button:active{transform:scale(.98)}
+.tab{background:#29243b;color:white}
+#player{width:100%;margin-top:15px}
+.result{padding:14px;background:#202237;border-radius:10px;margin-top:12px}
+.small{font-size:11px;color:#999}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">TILATA</div>
+ <h1>AI MUSIC STUDIO</h1>
+ <p>Professional Universal Music Creator</p>
+</header>
+
+<div class="card">
+ <h2>🎵 Музыка жаратуу</h2>
+
+ <label>Иштөө режими</label>
+ <select id="mode" onchange="changeMode()">
+  <option value="create">Жаңы ыр жаратуу</option>
+  <option value="vocal">Минуска ыр кошуу</option>
+ </select>
+
+ <label>Ырдын аталышы</label>
+ <input id="title" placeholder="Мисалы: Жашоо сени менен сулуу">
+
+ <label>Ырдоо тили</label>
+ <select id="language">
+  <option>Кыргызча</option>
+  <option>Орусча</option>
+  <option>English</option>
+  <option>Казакча</option>
+  <option>Өзбекче</option>
+  <option>Түркчө</option>
+  <option>Башка тил</option>
+ </select>
+
+ <label>Музыканын стили</label>
+ <select id="style">
+  <option>Кыргыз эстрада</option>
+  <option>Той ыры</option>
+  <option>Романтикалык</option>
+  <option>Поп</option>
+  <option>Рэп</option>
+  <option>Рок</option>
+  <option>Классика</option>
+  <option>Улуттук комуз</option>
+  <option>Кино музыкасы</option>
+  <option>Dance</option>
+ </select>
+
+ <label>Ырдай турган үн</label>
+ <select id="voice">
+  <option>Аял үнү</option>
+  <option>Эркек үнү</option>
+ </select>
+
+ <label>Ырдын узактыгы</label>
+ <select id="duration">
+  <option>2 мүнөт</option>
+  <option selected>3 мүнөт</option>
+  <option>3,5 мүнөт</option>
+  <option>4 мүнөт</option>
+  <option>5 мүнөт</option>
+ </select>
+
+ <label>Ырдын тексти</label>
+ <textarea id="lyrics" placeholder="[Куплет 1]
+
+Жүрөгүмдө сен барсың...
+
+[Кайырма]
+
+Жашоо сени менен сулуу..."></textarea>
+
+ <div id="minusArea" class="hidden">
+  <label>Минус аудио жүктөө</label>
+  <input type="file" id="audio" accept="audio/*">
+  <audio id="player" controls class="hidden"></audio>
+ </div>
+
+ <button onclick="generate()">✦ ЫР ЖАРАТУУ</button>
+ <p class="small">Демо режим: долбоорду түзүп, текстти сактайт. Чыныгы AI ырдоо үчүн API сервер талап кылынат.</p>
+</div>
+
+<div class="card">
+ <h2>🎧 Натыйжа</h2>
+ <div id="result">Азырынча ыр жок.</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+function changeMode(){
+ const vocal=$("mode").value==="vocal";
+ $("minusArea").classList.toggle("hidden",!vocal);
+}
+
+$("audio").addEventListener("change",function(){
+ const file=this.files[0];
+ if(!file)return;
+ const player=$("player");
+ player.src=URL.createObjectURL(file);
+ player.classList.remove("hidden");
+});
+
+function generate(){
+ const title=$("title").value.trim()||"Жаңы ыр";
+ const lyrics=$("lyrics").value.trim();
+ const mode=$("mode").value;
+ const file=$("audio").files[0];
+
+ if(!lyrics){
+  alert("Ырдын текстин киргиз!");
+  return;
+ }
+ if(mode==="vocal"&&!file){
+  alert("Минус аудиону жүктө!");
+  return;
+ }
+
+ const data={
+  title,
+  language:$("language").value,
+  style:$("style").value,
+  voice:$("voice").value,
+  duration:$("duration").value,
+  lyrics
+ };
+
+ const blob=new Blob(
+  [JSON.stringify(data,null,2)],
+  {type:"application/json"}
+ );
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="TILATA_"+title.replace(/\s+/g,"_")+".json";
+ a.click();
+ URL.revokeObjectURL(url);
+
+ $("result").innerHTML="";
+ const box=document.createElement("div");
+ box.className="result";
+ const heading=document.createElement("h3");
+ heading.textContent="✓ "+title;
+ const details=document.createElement("p");
+ details.textContent=data.language+" · "+data.style+" · "+data.voice;
+ const note=document.createElement("p");
+ note.textContent="Демо долбоор түзүлдү. Текст жана тандоолор сакталды.";
+ box.append(heading,details,note);
+ $("result").append(box);
+
+ alert("Демо долбоор даяр! AI ырдоо үчүн серверди туташтыруу керек.");
+}
+</script>
+</body>
+</html>
